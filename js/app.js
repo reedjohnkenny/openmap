@@ -101,7 +101,7 @@ async function importPdf(file) {
     busy('Looking for georeference…');
     const { pageIndex, geo, pageCount } = await extractGeo(bytes);
     busy('Rendering map (this can take a moment for large maps)…');
-    const { openPdf, renderBase } = await import('./pdfrender.js');
+    const { openPdf, renderBase, RENDER_VERSION } = await import('./pdfrender.js');
     const pdf = await openPdf(bytes);
     const page = await pdf.getPage(pageIndex + 1);
     const r = await renderBase(page);
@@ -112,7 +112,7 @@ async function importPdf(file) {
     const map = {
       id, name: file.name.replace(/\.pdf$/i, ''), created: Date.now(), size: file.size,
       pageIndex, pageCount, W: vp.width, H: vp.height, viewTransform: vp.transform,
-      geo, thumb: r.thumb, center: null, georefMethod: null,
+      geo, thumb: r.thumb, center: null, georefMethod: null, renderVersion: RENDER_VERSION,
     };
     const t = geo ? (() => { try { return buildTransform(geo); } catch { return null; } })() : null;
     if (t) {
@@ -348,6 +348,7 @@ async function openMap(id) {
   showScreen('map');
   $('#mapTitle').textContent = map.name;
 
+  await ensureCurrentRender(map, files);
   const image = await loadImage(files.base);
   const t = transformFor(map);
   const [a, b, c, d, e, f] = map.viewTransform;
@@ -395,6 +396,28 @@ async function openMap(id) {
   updateRecUI();
   updateCenterReadout();
   getPage(); // warm up pdf.js for sharp rendering
+}
+
+// Maps imported by an older version may have a bad or oversized base image: re-render them once.
+async function ensureCurrentRender(map, files) {
+  const { openPdf, renderBase, RENDER_VERSION } = await import('./pdfrender.js');
+  if ((map.renderVersion || 1) >= RENDER_VERSION) return;
+  busy('Updating this map for the new version (one time)…');
+  try {
+    const pdf = await openPdf(new Uint8Array(await files.pdf.arrayBuffer()));
+    const r = await renderBase(await pdf.getPage(map.pageIndex + 1));
+    pdf.loadingTask.destroy();
+    Object.assign(files, { base: r.base, baseWidth: r.baseWidth, baseHeight: r.baseHeight });
+    Object.assign(map, { thumb: r.thumb, renderVersion: RENDER_VERSION });
+    await db.put('files', files);
+    await db.put('maps', map);
+    const old = thumbURLs.get(map.id);
+    if (old) { URL.revokeObjectURL(old); thumbURLs.delete(map.id); }
+  } catch (e) {
+    console.error('Re-render failed', e);
+  } finally {
+    busy(null);
+  }
 }
 
 async function loadImage(blob) {

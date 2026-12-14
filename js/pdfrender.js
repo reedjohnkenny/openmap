@@ -16,12 +16,21 @@ export function openPdf(bytes) {
     iccUrl: base + 'iccs/',
     isEvalSupported: false,
     enableXfa: false,
+    // Safari (macOS and iOS) intermittently mis-composites transparency groups when pdf.js
+    // uses OffscreenCanvas / ImageDecoder: maps come out black, half-size and mirrored.
+    // The plain-canvas path is reliable everywhere and was also faster in testing.
+    isOffscreenCanvasSupported: false,
+    isImageDecoderSupported: false,
   }).promise;
 }
 
-// Max pixels for one canvas. iOS Safari refuses canvases above ~16.7 MP.
-const MAX_AREA = 12_000_000;
-const MAX_DIM = 4096;
+// Base image size. iOS Safari caps canvases at ~16.7 MP and total canvas memory much lower,
+// and pdf.js allocates extra canvases for transparency groups, so stay well below that.
+// Zoomed-in views are re-rendered sharply from the PDF, so the base only needs to cover low zoom.
+const MAX_AREA = 6_000_000;
+const MAX_DIM = 3072;
+// Bump when base rendering changes, so maps imported earlier are re-rendered on open.
+export const RENDER_VERSION = 2;
 
 function canvasToBlob(canvas, type = 'image/jpeg', quality = 0.9) {
   return new Promise((resolve, reject) =>

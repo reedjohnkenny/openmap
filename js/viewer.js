@@ -233,18 +233,19 @@ export class MapViewer {
     const map = this.map;
     if (!map?.getPage) return;
     const baseScale = map.image.width / map.W;           // base bitmap pixels per display unit
-    const want = this.scale * this.dpr;                   // device pixels per display unit
+    const dpr = Math.min(this.dpr, 2);                     // >2x is invisible on a map but costs a lot
+    const want = this.scale * dpr;                         // device pixels per display unit
     if (want <= baseScale * 1.15) { this.detail = null; this.dirty = true; return; }
     const page = await map.getPage();
     if (!page || map !== this.map) return;
-    const cam = { scale: this.scale, ox: this.ox, oy: this.oy };
+    const cam = { scale: this.scale, ox: this.ox, oy: this.oy, dpr };
     const canvas = document.createElement('canvas');
-    canvas.width = this.canvas.width;
-    canvas.height = this.canvas.height;
+    canvas.width = Math.round(this.width * dpr);
+    canvas.height = Math.round(this.height * dpr);
     const ctx = canvas.getContext('2d');
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    const viewport = page.getViewport({ scale: want, offsetX: cam.ox * this.dpr, offsetY: cam.oy * this.dpr });
+    const viewport = page.getViewport({ scale: want, offsetX: cam.ox * dpr, offsetY: cam.oy * dpr });
     this._cancelRender();
     const task = page.render({ canvasContext: ctx, viewport });
     this.renderTask = task;
@@ -302,7 +303,7 @@ export class MapViewer {
     if (d) {
       const k = this.scale / d.scale;
       ctx.drawImage(d.canvas, (0 - d.ox) * k + this.ox, (0 - d.oy) * k + this.oy,
-        (d.canvas.width / dpr) * k, (d.canvas.height / dpr) * k);
+        (d.canvas.width / d.dpr) * k, (d.canvas.height / d.dpr) * k);
     }
 
     // tracks
