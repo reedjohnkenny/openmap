@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#1d3b2f">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="OpenMap">
+  <meta name="description" content="Offline georeferenced PDF maps with GPS location, tracks and waypoints.">
+  <title>OpenMap</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="stylesheet" href="css/app.css">
+  <script src="vendor/proj4.js"></script>
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <!-- Library -->
+  <section id="library" class="screen">
+    <header class="bar">
+      <h1><img src="icons/icon.svg" alt="" width="28" height="28"> OpenMap</h1>
+      <button class="icon-btn" id="settingsBtn" aria-label="Settings"></button>
+    </header>
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="maps" class="active">Maps</button>
+      <button role="tab" data-tab="data">Tracks &amp; Waypoints</button>
+    </nav>
+    <main id="mapsTab" class="tab-body">
+      <div id="mapList" class="card-list"></div>
+      <div id="mapsEmpty" class="empty" hidden>
+        <p><strong>No maps yet.</strong></p>
+        <p>Import a georeferenced PDF (GeoPDF) — the kind exported by Avenza, ArcGIS, QGIS, or downloaded from USGS, USFS or BLM. It is stored on this device and works with no signal.</p>
+      </div>
+    </main>
+    <main id="dataTab" class="tab-body" hidden>
+      <div class="row-actions">
+        <button class="btn" id="importGpxBtn">Import GPX</button>
+        <button class="btn" id="exportAllBtn">Export all as GPX</button>
+      </div>
+      <h2>Tracks</h2>
+      <div id="trackList" class="list"></div>
+      <h2>Waypoints</h2>
+      <div id="wptList" class="list"></div>
+    </main>
+    <button id="importBtn" class="fab"><span class="i-plus"></span> Import PDF map</button>
+    <input type="file" id="fileInput" accept="application/pdf,.pdf" multiple hidden>
+    <input type="file" id="gpxInput" accept=".gpx,application/gpx+xml,application/xml,text/xml" hidden>
+  </section>
+
+  <!-- Map -->
+  <section id="mapScreen" class="screen" hidden>
+    <canvas id="mapCanvas"></canvas>
+    <div id="crosshair" aria-hidden="true"></div>
+    <header class="map-top">
+      <button class="icon-btn" id="backBtn" aria-label="Back to maps"></button>
+      <div class="map-title">
+        <div id="mapTitle"></div>
+        <div id="posReadout" class="sub"></div>
+      </div>
+      <button class="icon-btn" id="mapMenuBtn" aria-label="Map options"></button>
+    </header>
+    <div id="infoPills">
+      <div id="offMap" class="pill warn" hidden></div>
+      <div id="navPill" class="pill nav" hidden></div>
+      <div id="recBar" class="pill rec" hidden>
+        <span class="dot"></span><span id="recText"></span>
+        <button class="mini" id="recPause">Pause</button>
+        <button class="mini danger" id="recStop">Stop</button>
+      </div>
+    </div>
+    <div id="centerReadout" class="pill center"></div>
+    <div class="zoom-ctl">
+      <button class="icon-btn" id="zoomIn" aria-label="Zoom in">+</button>
+      <button class="icon-btn" id="zoomOut" aria-label="Zoom out">−</button>
+    </div>
+    <footer class="map-tools">
+      <button id="locateBtn"><span class="ic"></span><span>Locate</span></button>
+      <button id="trackBtn"><span class="ic"></span><span>Record</span></button>
+      <button id="wptBtn"><span class="ic"></span><span>Waypoint</span></button>
+      <button id="layersBtn"><span class="ic"></span><span>Layers</span></button>
+    </footer>
+  </section>
+
+  <!-- Bottom sheet -->
+  <div id="sheetWrap" hidden>
+    <div class="sheet-backdrop"></div>
+    <div class="sheet" role="dialog" aria-modal="true">
+      <div class="grabber"></div>
+      <div id="sheetBody"></div>
+    </div>
+  </div>
+
+  <div id="busy" hidden><div class="busy-box"><div class="spinner"></div><div id="busyText">Working…</div></div></div>
+  <div id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

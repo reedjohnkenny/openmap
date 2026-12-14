@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>OpenMap georeference tests</title>
+<script src="../vendor/proj4.js"></script>
+<style>body{font:14px system-ui;margin:20px} .pass{color:#0a7a32} .fail{color:#b42318;font-weight:700} pre{background:#f4f4f4;padding:8px}</style>
+</head><body>
+<h1>Georeference tests</h1>
+<p>Generate samples first: <code>python3 tools/make_test_geopdf.py</code></p>
+<div id="out"></div>
+<script type="module">
+import { extractGeo } from '../js/geopdf.js';
+import { buildTransform, pointInPolygon } from '../js/georef.js';
+const out = document.getElementById('out');
+const log = (html) => out.insertAdjacentHTML('beforeend', html);
+const checks = await (await fetch('../samples/checkpoints.json')).json();
+const cases = [
+  ['test_iso_utm.pdf', checks.utm, 'projected'],
+  ['test_rotated.pdf', checks.utm, 'projected'],
+  ['test_ogc_utm.pdf', checks.utm, 'projected'],
+  ['test_iso_geo.pdf', checks.geo, 'lonlat'],
+];
+let failures = 0;
+window.results = [];
+for (const [file, pts, expectMethod] of cases) {
+  const bytes = new Uint8Array(await (await fetch('../samples/' + file)).arrayBuffer());
+  const { geo, pageIndex, error } = await extractGeo(bytes);
+  if (!geo) { failures++; log(`<p class="fail">${file}: no georeference found ${error || ''}</p>`); continue; }
+  const t = buildTransform(geo);
+  let worst = 0, worstRT = 0;
+  for (const p of pts) {
+    const [x, y] = t.toPage(p.lat, p.lon);
+    worst = Math.max(worst, Math.hypot(x - p.x, y - p.y));
+    const [lat, lon] = t.toLatLon(p.x, p.y);
+    worstRT = Math.max(worstRT, Math.hypot((lat - p.lat) * 111320, (lon - p.lon) * 85000));
+    if (!pointInPolygon([x, y], geo.neatline)) worst = Infinity;
+  }
+  const ok = worst < 0.5 && worstRT < 3 && t.method.startsWith(expectMethod);
+  if (!ok) failures++;
+  window.results.push({ file, method: t.method, worst, worstRT });
+  log(`<p class="${ok ? 'pass' : 'fail'}">${ok ? 'PASS' : 'FAIL'} ${file}: kind=${geo.kind} method=${t.method}
+    page error=${worst.toFixed(3)} pt, inverse error=${worstRT.toFixed(2)} m, crs=${geo.crs?.epsg || geo.crs?.proj4 || '—'}, page=${pageIndex + 1}</p>`);
+}
+log(`<h2 class="${failures ? 'fail' : 'pass'}">${failures ? failures + ' failure(s)' : 'All passed'}</h2>`);
+window.done = true;
+</script>
+</body></html>
